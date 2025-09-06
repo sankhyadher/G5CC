@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Casino Slot Machine Experiment</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    /* ... your CSS remains unchanged ... */
+    body { font-family: 'Segoe UI', Arial, sans-serif; background: radial-gradient(circle at 50% 20%, #2d1a09 0%, #1a0d04 100%); color: #eee; margin: 0; }
+    .container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+    .hidden { display: none !important; }
+    .center { text-align: center; }
+    .slot-machine-layout { display: flex; flex-direction: row; gap: 32px; align-items: flex-start; }
+    .slot-machine { background: linear-gradient(135deg, #3b1e00 60%, #a67c52 100%); border-radius: 24px; padding: 32px 24px 24px 24px; box-shadow: 0 8px 32px #000a; margin-bottom: 24px; flex: 3; position: relative;}
+    .slot-machine::before {
+      content: ""; position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+      background: repeating-linear-gradient(135deg, rgba(255,215,0,0.15), rgba(255,215,0,0.05) 20px, transparent 40px, transparent 60px);
+      border-radius: 24px; pointer-events: none;
+    }
+    .reels { display: flex; justify-content: center; gap: 24px; margin-bottom: 20px; }
+    .reel {
+      width: 140px; height: 140px; background: radial-gradient(circle, #fffbe6 60%, #f1c40f 100%);
+      border: 6px solid #bfa145; border-radius: 16px; display: flex; align-items: center; justify-content: center;
+      font-size: 5rem; box-shadow: 0 2px 12px #000a, 0 0 24px #fff70066 inset;
+      transition: box-shadow 0.2s;
+    }
+    .chips { display: flex; justify-content: center; gap: 18px; margin-bottom: 18px; }
+    .chip {
+      width: 56px; height: 56px; border-radius: 50%; background: radial-gradient(circle, #ffe066 60%, #e1b700 100%);
+      border: 4px solid #fff; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 1.3rem; cursor: pointer; transition: border 0.2s, box-shadow 0.2s;
+      box-shadow: 0 2px 10px #000a;
+      position: relative;
+      margin: 0 2px;
+    }
+    .chip.selected { border: 4px solid #ff3; box-shadow: 0 0 16px #fff700; }
+    .shape-chip svg { width: 40px; height: 40px; }
+    .spin-btn {
+      background: linear-gradient(90deg, #ff2d2d 60%, #ffb300 100%);
+      color: #fff; padding: 16px 40px; border: none; border-radius: 12px; font-size: 1.5rem; cursor: pointer; margin-bottom: 14px;
+      box-shadow: 0 2px 8px #000a, 0 0 16px #fff70055;
+      font-family: 'Segoe UI', Arial, sans-serif;
+      font-weight: bold;
+      letter-spacing: 1px;
+      transition: filter 0.2s;
+    }
+    .spin-btn:disabled { background: #888; filter: grayscale(0.5); }
+    .total-winnings, .wallet {
+      background: #222; color: #ffd700; font-size: 1.3rem; padding: 8px 32px; border-radius: 10px; margin: 0 auto 16px auto; display: inline-block; font-weight: bold; box-shadow: 0 2px 8px #000a;
+      text-shadow: 0 0 6px #fff700;
+    }
+    .wallet { color: #00ffae; margin-left: 16px; }
+    .message { font-size: 1.25rem; margin: 14px 0; min-height: 40px;}
+    .nogain { color: #aaa; }
+    .leaderboard { background: #1a1203; border-radius: 16px; padding: 18px 16px; max-width: 260px; margin: 0; box-shadow: 0 2px 12px #000a; flex: 1;}
+    .leaderboard h3 { margin: 0 0 10px 0; color: #ffd700; text-align: center; letter-spacing: 1px; }
+    .leaderboard-list { list-style: none; padding: 0; margin: 0; }
+    .leaderboard-list li { padding: 6px 0; font-size: 1.1rem; }
+    .player { color: #fff700; font-weight: bold; background: #3b2e00; border-radius: 6px; padding: 2px 8px;}
+    .reels-bg { background: repeating-linear-gradient(135deg, #ffd70022 0 8px, #fff0 8px 16px); border-radius: 20px;
+      padding: 10px; margin-bottom: 10px; position: relative;
+    }
+    .thumbs-down { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); font-size: 4rem; color: #ff2d2d; z-index: 20; }
+    .thumbs-down.hidden { display: none !important; }
+    .fade-screen {
+      position: absolute;
+      left: 0; top: 0; width: 100%; height: 100%;
+      background: #000a;
+      z-index: 100;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.7s;
+    }
+    .fade-screen.active { opacity: 1; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- PARTICIPANT INFO FORM -->
+  <div id="participantForm" class="center">
+    <h2>Enter Participant Info</h2>
+    <form id="infoForm" onsubmit="event.preventDefault(); showInstructions();">
+      <input type="text" id="participantId" placeholder="Participant ID" required><br><br>
+      <input type="text" id="sessionId" placeholder="Session ID" required><br><br>
+      <input type="text" id="groupNumber" placeholder="Group Number" required><br><br>
+      <input type="text" id="name" placeholder="Name" required><br><br>
+      <input type="number" id="age" placeholder="Age" required><br><br>
+      <select id="gender" required>
+        <option value="" disabled selected>Gender</option>
+        <option value="female">Female</option>
+        <option value="male">Male</option>
+        <option value="other">Other</option>
+      </select><br><br>
+      <button type="submit" class="spin-btn">Continue</button>
+    </form>
+  </div>
+
+  <!-- INSTRUCTIONS -->
+  <div class="center hidden" id="instructions">
+    <h2>Instructions</h2>
+    <ul style="text-align:left; max-width:480px; margin:0 auto 24px auto; font-size:1.15rem;">
+      <li>You will play <b>50 rounds</b>. In each round, place your bet using casino chips, and choose a shape to bet on.</li>
+      <li><b>Higher the bet, higher the risk and potential reward.</b></li>
+      <li>Try to climb the leaderboard by winning more!</li>
+      <li>Press the <b>SPIN</b> button to play each round.</li>
+      <li>You start with <b>$2000</b> in your wallet. If you run out, you can't play further.</li>
+      <li>Good luck!</li>
+    </ul>
+    <button class="spin-btn" onclick="startGameFromInstructions()">Start Game</button>
+  </div>
+
+   <!-- SLOT MACHINE GAME -->
+  <div class="slot-machine-layout hidden" id="gameLayout">
+    <div id="game" class="slot-machine" style="position:relative;">
+      <div class="center">
+        <h2>Slot Machine Game</h2>
+        <div id="trialInfo"></div>
+      </div>
+      <div>
+        <span class="total-winnings" id="totalWinnings">Total Winnings: $0</span>
+        <span class="wallet" id="walletDisplay">Wallet: $2000</span>
+      </div>
+      <div class="reels-bg" style="position:relative;">
+        <div class="reels" id="reels"></div>
+        <div class="thumbs-down hidden" id="thumbsDown"></div>
+        <div class="fade-screen" id="fadeScreen"></div>
+      </div>
+      <div class="chips" id="chips">
+        <div class="chip" data-value="1">$1</div>
+        <div class="chip" data-value="5">$5</div>
+        <div class="chip" data-value="10">$10</div>
+        <div class="chip" data-value="20">$20</div>
+      </div>
+      <div class="chips" id="shapeChips" style="margin-bottom:18px;">
+        <div class="chip shape-chip" data-shape="sphere" title="Bet on Sphere"></div>
+        <div class="chip shape-chip" data-shape="cube" title="Bet on Cube"></div>
+        <div class="chip shape-chip" data-shape="pyramid" title="Bet on Pyramid"></div>
+        <div class="chip shape-chip" data-shape="cylinder" title="Bet on Cylinder"></div>
+      </div>
+      <div class="center" id="gameMessage"></div>
+      <div class="center" style="margin-top:10px;">
+        <button class="spin-btn" id="spinBtn" onclick="spin()">SPIN</button>
+      </div>
+      <audio id="lossSound" src="https://orangefreesounds.com/wp-content/uploads/2023/10/Loss-sound-effect.mp3"></audio>
+    </div>
+    <div class="leaderboard" id="leaderboard">
+      <h3>Leaderboard</h3>
+      <ol class="leaderboard-list" id="leaderboardList"></ol>
+    </div>
+  </div>
+
+</div>
+<script>
+const shapeSVGs = {
+  'sphere': `<svg width="80" height="80" viewBox="0 0 80 80"><defs><radialGradient id="g1" cx="50%" cy="40%" r="50%"><stop offset="0%" stop-color="#fff"/><stop offset="100%" stop-color="#a3f"/></radialGradient></defs><ellipse cx="40" cy="40" rx="32" ry="32" fill="url(#g1)" stroke="#5c2a7c" stroke-width="4"/></svg>`,
+  'cube': `<svg width="80" height="80" viewBox="0 0 80 80"><defs><linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fff"/><stop offset="100%" stop-color="#3a6"/></linearGradient></defs><rect x="16" y="16" width="48" height="48" rx="8" fill="url(#g2)" stroke="#2a7c5c" stroke-width="4"/></svg>`,
+  'pyramid': `<svg width="80" height="80" viewBox="0 0 80 80"><defs><linearGradient id="g3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fff"/><stop offset="100%" stop-color="#a3f"/></linearGradient></defs><polygon points="40,12 68,68 12,68" fill="url(#g3)" stroke="#5c2a7c" stroke-width="4"/></svg>`,
+  'cylinder': `<svg width="80" height="80" viewBox="0 0 80 80"><defs><linearGradient id="g4" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fff"/><stop offset="100%" stop-color="#3a6"/></linearGradient></defs><ellipse cx="40" cy="20" rx="24" ry="10" fill="#fff" opacity="0.5"/><rect x="16" y="20" width="48" height="40" rx="24" fill="url(#g4)" stroke="#2a7c5c" stroke-width="4"/><ellipse cx="40" cy="60" rx="24" ry="10" fill="#3a6" stroke="#2a7c5c" stroke-width="4"/></svg>`
+};
+const allSymbols = ['sphere', 'cube', 'pyramid', 'cylinder'];
+const noGainCombos = [['cube','cube','cube'], ['cylinder','cylinder','cylinder']];
+const lossSymbols = ['sphere', 'pyramid'];
+
+let participant = {
+  participantId: '', sessionId: '', groupNumber: '',
+  name: '', age: '', gender: '',
+  likedShapes: [],
+  bisbas: {},
+  bisbasScores: {},
+  trials: [],
+  totalWinnings: 0,
+  eventLog: [] // Array to store all event timestamps
+};
+let trialOrder = [];
+let trialNum = 0;
+let betAmount = 1;
+let betShape = 'sphere';
+let leaderboard = [];
+let totalWinnings = 0;
+let wallet = 2000;
+
+// Utility function to log events in UNIX ms
+function logEvent(event, extra={}) {
+  participant.eventLog.push({
+    event,
+    timestamp: Date.now(),
+    ...extra
+  });
+}
+
+// Log experiment start
+logEvent('experiment_start');
+
+// Download data as JSON at the end
+function downloadDataFile() {
+  const data = {
+    participantInfo: {
+      participantId: participant.participantId,
+      sessionId: participant.sessionId,
+      groupNumber: participant.groupNumber,
+      name: participant.name,
+      age: participant.age,
+      gender: participant.gender
+    },
+    trials: participant.trials,
+    eventLog: participant.eventLog
+  };
+  const filename = `participant_${participant.participantId || 'unknown'}_data.json`;
+  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(data, null, 2));
+  const dlAnchorElem = document.createElement('a');
+  dlAnchorElem.setAttribute("href", dataStr);
+  dlAnchorElem.setAttribute("download", filename);
+  document.body.appendChild(dlAnchorElem);
+  dlAnchorElem.click();
+  dlAnchorElem.remove();
+  logEvent('data_downloaded');
+}
+
+function saveParticipantInfo() {
+  participant.participantId = document.getElementById('participantId').value;
+  participant.sessionId = document.getElementById('sessionId').value;
+  participant.groupNumber = document.getElementById('groupNumber').value;
+  participant.name = document.getElementById('name').value;
+  participant.age = document.getElementById('age').value;
+  participant.gender = document.getElementById('gender').value;
+  logEvent('participant_info_submitted', {
+    participantId: participant.participantId,
+    sessionId: participant.sessionId,
+    groupNumber: participant.groupNumber,
+    name: participant.name,
+    age: participant.age,
+    gender: participant.gender
+  });
+  document.getElementById('participantForm').classList.add('hidden');
+  startGame();
+}
+function showInstructions() {
+  // Save participant info here if needed
+  participant.participantId = document.getElementById('participantId').value;
+  participant.sessionId = document.getElementById('sessionId').value;
+  participant.groupNumber = document.getElementById('groupNumber').value;
+  participant.name = document.getElementById('name').value;
+  participant.age = document.getElementById('age').value;
+  participant.gender = document.getElementById('gender').value;
+  logEvent('instructions_shown');
+  document.getElementById('participantForm').classList.add('hidden');
+  document.getElementById('instructions').classList.remove('hidden');
+}
+
+function startGameFromInstructions() {
+  logEvent('game_started');
+  document.getElementById('instructions').classList.add('hidden');
+  document.getElementById('gameLayout').classList.remove('hidden');
+  startGame(); // your existing function to initialize the game
+}
+
+// Generate trial order: first 4 and last 4 are loss, 30% of the rest are no gain, rest are loss
+function generateTrialOrder() {
+  const TOTAL_TRIALS = 50; // Change to 110 for your real experiment
+  const EDGE_LOSS = 4;
+  const MIDDLE = TOTAL_TRIALS - 2 * EDGE_LOSS;
+  const NO_GAIN_TRIALS = Math.round(MIDDLE * 0.3);
+  let order = [];
+  for(let i=0;i<EDGE_LOSS;i++) order.push('loss');
+  let middle = [];
+  for(let i=0;i<NO_GAIN_TRIALS;i++) middle.push('nogain');
+  while(middle.length < MIDDLE) middle.push('loss');
+  for(let i=middle.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [middle[i],middle[j]] = [middle[j],middle[i]];
+  }
+  order = order.concat(middle);
+  for(let i=0;i<EDGE_LOSS;i++) order.push('loss');
+  return order;
+}
+
+function startGame() {
+  trialOrder = generateTrialOrder();
+  trialNum = 0;
+  totalWinnings = 0;
+  participant.trials = [];
+  participant.totalWinnings = 0;
+  wallet = 2000;
+  leaderboard = Array.from({length: 15}, (_,i) => ({
+    name: "Player " + (i+1), score: Math.floor(Math.random()*200+50)
+  }));
+  leaderboard.unshift({name: participant.name || "You", score: 0});
+  document.getElementById('gameLayout').classList.remove('hidden');
+  updateGameUI();
+  renderLeaderboard();
+  document.querySelectorAll('.chip').forEach(chip => {
+    if (!chip.classList.contains('shape-chip')) {
+      chip.onclick = function() {
+        document.querySelectorAll('.chip').forEach(c => { if (!c.classList.contains('shape-chip')) c.classList.remove('selected'); });
+        chip.classList.add('selected');
+        betAmount = parseInt(chip.dataset.value);
+        if (wallet < betAmount) {
+          document.getElementById('spinBtn').disabled = true;
+          document.getElementById('gameMessage').innerHTML = `<span class="nogain">Insufficient funds to bet. Game over!</span>`;
+        } else {
+          document.getElementById('spinBtn').disabled = false;
+          document.getElementById('gameMessage').innerHTML = '';
+        }
+      }
+    }
+  });
+  renderShapeChips();
+}
+function renderShapeChips() {
+  const chips = document.querySelectorAll('.shape-chip');
+  chips.forEach(chip => {
+    const shape = chip.dataset.shape;
+    chip.innerHTML = shapeSVGs[shape];
+    chip.onclick = function() {
+      chips.forEach(c => c.classList.remove('selected'));
+      chip.classList.add('selected');
+      betShape = shape;
+    }
+  });
+  chips[0].classList.add('selected');
+  betShape = chips[0].dataset.shape;
+}
+function updateGameUI() {
+  document.getElementById('trialInfo').innerHTML = `<b>Trial ${trialNum+1} of 50</b>`;
+  renderReels(['sphere','cube','pyramid']);
+  document.getElementById('gameMessage').innerHTML = '';
+  document.getElementById('spinBtn').disabled = false;
+  document.getElementById('totalWinnings').innerText = `Total Winnings: $${totalWinnings}`;
+  document.getElementById('walletDisplay').innerText = `Wallet: $${wallet}`;
+  document.querySelectorAll('.chip').forEach(chip => { if (!chip.classList.contains('shape-chip')) chip.classList.remove('selected'); });
+  betAmount = 1;
+  document.querySelector('.chip[data-value="1"]').classList.add('selected');
+  if (wallet < betAmount) {
+    document.getElementById('spinBtn').disabled = true;
+    document.getElementById('gameMessage').innerHTML = `<span class="nogain">Insufficient funds to bet. Game over!</span>`;
+  }
+}
+function renderReels(symbols) {
+  const reelsDiv = document.getElementById('reels');
+  reelsDiv.innerHTML = '';
+  symbols.forEach(sym => {
+    const div = document.createElement('div');
+    div.className = 'reel';
+    div.innerHTML = shapeSVGs[sym] || '';
+    reelsDiv.appendChild(div);
+  });
+}
+function renderLeaderboard() {
+  let player = leaderboard.find(l => l.name === (participant.name || "You"));
+  let losses = participant.trials.filter(t => t.outcome === 'loss').length;
+  leaderboard = leaderboard.filter(l => l !== player);
+  let newPos = Math.min(losses, leaderboard.length);
+  leaderboard.splice(newPos, 0, player);
+  const list = document.getElementById('leaderboardList');
+  list.innerHTML = '';
+  leaderboard.forEach((l,i) => {
+    const li = document.createElement('li');
+    li.innerText = l.name + " - $" + l.score;
+    if (l.name === player.name) li.className = 'player';
+    list.appendChild(li);
+  });
+}
+function showThumbsDown() {
+  const td = document.getElementById('thumbsDown');
+  td.innerHTML = '👎';
+  td.classList.remove('hidden');
+  setTimeout(()=>{ td.classList.add('hidden'); }, 1000);
+}
+function fadeScreen() {
+  const fade = document.getElementById('fadeScreen');
+  fade.classList.add('active');
+  setTimeout(() => fade.classList.remove('active'), 900);
+}
+function playLossSound() {
+  const snd = document.getElementById('lossSound');
+  snd.currentTime = 0;
+  snd.play();
+}
+
+function spin() {
+  if (wallet < betAmount) {
+    document.getElementById('gameMessage').innerHTML = `<span class="nogain">Insufficient funds to bet. Game over!</span>`;
+    document.getElementById('spinBtn').disabled = true;
+    return;
+  }
+  document.getElementById('spinBtn').disabled = true;
+  let spinStart = Date.now();
+  logEvent('spin_started', {trial: trialNum+1, bet: betAmount, betShape: betShape, spinStartTimestamp: spinStart});
+  wallet -= betAmount;
+  document.getElementById('walletDisplay').innerText = `Wallet: $${wallet}`;
+
+  let anim = setInterval(() => {
+    renderReels([
+      allSymbols[Math.floor(Math.random()*allSymbols.length)],
+      allSymbols[Math.floor(Math.random()*allSymbols.length)],
+      allSymbols[Math.floor(Math.random()*allSymbols.length)]
+    ]);
+  }, 70);
+
+  setTimeout(() => {
+    clearInterval(anim);
+    let outcome = trialOrder[trialNum];
+    let combo, message = '', isReward = 0, shapeWin = false, winAmount = 0;
+
+    if (outcome === 'nogain') {
+      combo = noGainCombos[Math.floor(Math.random()*noGainCombos.length)];
+      wallet += betAmount; // Refund
+      message = `<span class="nogain">No gain, no loss. Your bet is returned.</span>`;
+      isReward = 0;
+    } else {
+      // LOSS: only sphere and pyramid allowed
+      let possible = [];
+      for(let a of lossSymbols)
+        for(let b of lossSymbols)
+          for(let c of lossSymbols)
+            if (!(a==='cube'&&b==='cube'&&c==='cube') && !(a==='cylinder'&&b==='cylinder'&&c==='cylinder'))
+              possible.push([a,b,c]);
+      combo = possible[Math.floor(Math.random()*possible.length)];
+      totalWinnings -= betAmount;
+      participant.totalWinnings = totalWinnings;
+      message = `<span class="nogain">You lost! <b>👎</b> Better luck next time.</span>`;
+      isReward = 0;
+      showThumbsDown();
+      fadeScreen();
+      playLossSound();
+    }
+    renderReels(combo);
+
+    if (betShape && combo.includes(betShape)) shapeWin = true;
+       document.getElementById('gameMessage').innerHTML = message;
+
+    // Store backend data with 'loss' column, reactionTime, latency, and UNIX timestamps
+    let spinEnd = Date.now();
+    let reactionTime = spinEnd - spinStart;
+    let latency = reactionTime;
+    participant.trials.push({
+      trial: trialNum+1,
+      bet: betAmount,
+      betShape: betShape,
+      shapeWin: shapeWin,
+      combo: combo.join(''),
+      outcome: outcome,
+      loss: outcome === "loss" ? betAmount : 0,
+      totalWinnings: totalWinnings,
+      wallet: wallet,
+      reactionTime: reactionTime,
+      latency: latency,
+      spinStartTimestamp: spinStart,
+      spinEndTimestamp: spinEnd
+    });
+
+    logEvent('spin_ended', {trial: trialNum+1, outcome: outcome, combo: combo, shapeWin: shapeWin, spinEndTimestamp: spinEnd});
+
+    renderLeaderboard();
+
+    trialNum++;
+    if (trialNum < trialOrder.length && wallet > 0) {
+      setTimeout(() => {
+        updateGameUI();
+        renderLeaderboard();
+      }, 1600);
+    } else {
+      setTimeout(() => {
+        logEvent('game_ended', {finalTrial: trialNum});
+        document.getElementById('gameLayout').classList.add('hidden');
+        downloadDataFile();
+        alert("Game over! Thank you for playing.\nYour data file has been downloaded.");
+      }, 1600);
+    }
+  }, 1100);
+}
+</script>
+</body>
+</html>
